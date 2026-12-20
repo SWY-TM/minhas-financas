@@ -26,34 +26,57 @@ export interface TxDraft {
   paid: boolean
   notes?: string
   installments?: number
+  /** Primeira parcela a lançar (compra que já estava em andamento); as anteriores não são criadas */
+  firstInstallment?: number
 }
 
-/** Cria a transação; compras parceladas no cartão viram N lançamentos. */
+/** Divide o total em centavos; a diferença de arredondamento vai na 1ª parcela. */
+export function installmentAmounts(total: number, n: number) {
+  const each = Math.floor(total / n)
+  return { first: total - each * (n - 1), each }
+}
+
+/**
+ * Cria a transação; compras parceladas viram um lançamento por parcela.
+ * No cartão, `date` é a data da compra e cada parcela cai na sua fatura.
+ * Em conta (boleto, Pix), `date` é o vencimento da primeira parcela lançada, `paid` vale só
+ * para ela, e as seguintes ficam pendentes até serem pagas.
+ */
 export async function createTransaction(draft: TxDraft) {
-  const { installments = 1, ...base } = draft
+  const { installments = 1, firstInstallment = 1, ...base } = draft
+  const n = Math.max(1, Math.floor(installments))
+  const start = Math.min(n, Math.max(1, Math.floor(firstInstallment)))
+  const { first, each } = installmentAmounts(base.amount, n)
+  const group = n > 1 ? crypto.randomUUID() : undefined
+  const parcel = (no: number) => ({
+    amount: no === 1 ? first : each,
+    description: n > 1 ? `${base.description} (${no}/${n})` : base.description,
+    installmentGroup: group,
+    installmentNo: n > 1 ? no : undefined,
+    installmentTotal: n > 1 ? n : undefined,
+  })
   if (base.type === 'expense' && base.cardId) {
     const card = await db.cards.get(base.cardId)
     if (!card) throw new Error('Cartão não encontrado')
-    const n = Math.max(1, Math.floor(installments))
-    const group = n > 1 ? crypto.randomUUID() : undefined
-    // Divide o valor em centavos; a diferença de arredondamento vai na 1ª parcela.
-    const each = Math.floor(base.amount / n)
-    const first = base.amount - each * (n - 1)
     const firstInvoice = invoiceMonthFor(base.date, card)
     const rows: Omit<Transaction, 'id'>[] = []
-    for (let i = 0; i < n; i++) {
+    for (let i = start - 1; i < n; i++) {
       rows.push({
         ...base,
+        ...parcel(i + 1),
         accountId: undefined,
-        amount: i === 0 ? first : each,
         date: addMonthsToDate(base.date, i),
         invoiceMonth: addMonths(firstInvoice, i),
         paid: true,
-        description: n > 1 ? `${base.description} (${i + 1}/${n})` : base.description,
-        installmentGroup: group,
-        installmentNo: n > 1 ? i + 1 : undefined,
-        installmentTotal: n > 1 ? n : undefined,
       })
+    }
+    await db.transactions.bulkAdd(rows as Transaction[])
+    return
+  }
+  if (base.type === 'expense' && n > 1) {
+    const rows: Omit<Transaction, 'id'>[] = []
+    for (let no = start; no <= n; no++) {
+      rows.push({ ...base, ...parcel(no), date: addMonthsToDate(base.date, no - start), paid: no === start && base.paid })
     }
     await db.transactions.bulkAdd(rows as Transaction[])
     return

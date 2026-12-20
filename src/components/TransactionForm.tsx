@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Frequency, type Transaction, type TxType } from '../lib/db'
-import { createTransaction, invoiceMonthFor } from '../lib/finance'
+import { createTransaction, installmentAmounts, invoiceMonthFor } from '../lib/finance'
 import { FREQUENCY_LABEL, saveRecurrence } from '../lib/recurrence'
 import { learnCategories } from '../lib/importer/categorize'
-import { centsToInput, money, parseMoney, today } from '../lib/format'
+import { addMonths, centsToInput, money, parseMoney, today } from '../lib/format'
 import { Modal, Segmented } from './ui'
+
+const MAX_CARD = 24
+const MAX_ACCOUNT = 60 // boletos e carnês costumam ser mais longos
 
 type FormType = Exclude<TxType, 'invoice_payment'>
 
@@ -25,8 +28,9 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
     tx?.cardId ? `c:${tx.cardId}` : tx?.accountId ? `a:${tx.accountId}` : '',
   )
   const [toAccountId, setToAccountId] = useState<number | ''>(tx?.toAccountId ?? '')
-  const [paid, setPaid] = useState(tx?.paid ?? true)
+  const [paid, setPaid] = useState<boolean | null>(tx?.paid ?? null) // null = ainda não mexeu
   const [installments, setInstallments] = useState('1')
+  const [firstNo, setFirstNo] = useState('1')
   const [notes, setNotes] = useState(tx?.notes ?? '')
   const [repeat, setRepeat] = useState(false)
   const [frequency, setFrequency] = useState<Frequency>('monthly')
@@ -38,7 +42,13 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
   const isCard = type === 'expense' && src.startsWith('c:')
   const cats = categories.filter((c) => c.kind === (type === 'income' ? 'income' : 'expense'))
   const cents = parseMoney(amount)
-  const n = Math.max(1, Number(installments) || 1)
+  // Parcelar vale para despesas novas, no cartão ou em conta (boleto, Pix)
+  const canSplit = !editing && type === 'expense'
+  const maxInstallments = isCard ? MAX_CARD : MAX_ACCOUNT
+  const n = canSplit ? Math.min(maxInstallments, Math.max(1, Number(installments) || 1)) : 1
+  const start = Math.min(n, Math.max(1, Number(firstNo) || 1))
+  // Parcela que ainda vai vencer começa como não paga
+  const isPaid = paid ?? !(n > 1 && date > today())
   const card = isCard ? cards.find((c) => c.id === Number(src.slice(2))) : undefined
   // Repetir só vale para lançamentos novos, à vista, que não sejam transferências
   const canRepeat = !editing && type !== 'transfer' && n === 1
@@ -65,7 +75,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
       accountId: kind === 'a' ? id : undefined,
       cardId: kind === 'c' && type === 'expense' ? id : undefined,
       toAccountId: type === 'transfer' ? Number(toAccountId) : undefined,
-      paid: isCard ? true : paid,
+      paid: isCard ? true : isPaid,
       notes: notes.trim() || undefined,
     }
     // Lembra a categoria escolhida para este estabelecimento (usado na importação)
@@ -99,7 +109,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
       }
       await db.transactions.update(tx.id, patch)
     } else {
-      await createTransaction({ ...data, installments: isCard ? n : 1 })
+      await createTransaction({ ...data, installments: n, firstInstallment: start })
     }
     onClose()
   }
@@ -135,7 +145,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
           ]}
         />
         <div className="field">
-          <label htmlFor="amount">Valor (R$)</label>
+          <label htmlFor="amount">{n > 1 ? 'Valor total, somando todas as parcelas (R$)' : 'Valor (R$)'}</label>
           <input id="amount" className="input" inputMode="decimal" placeholder="0,00" autoFocus
             value={amount} onChange={(e) => setAmount(e.target.value)} style={{ fontSize: '1.3rem', fontWeight: 600 }} />
         </div>
@@ -146,7 +156,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
         </div>
         <div className="row">
           <div className="field">
-            <label htmlFor="date">{isCard ? 'Data da compra' : 'Data'}</label>
+            <label htmlFor="date">{isCard ? 'Data da compra' : n > 1 ? `Vencimento da ${start}ª parcela` : 'Data'}</label>
             <input id="date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
           </div>
           {type !== 'transfer' && (
@@ -183,21 +193,34 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
               </select>
             </div>
           )}
-          {isCard && !editing && (
+          {canSplit && (
             <div className="field">
               <label htmlFor="inst">Parcelas</label>
-              <select id="inst" className="input" value={installments} onChange={(e) => setInstallments(e.target.value)}>
-                {Array.from({ length: 24 }, (_, i) => i + 1).map((i) => (
+              <select id="inst" className="input" value={n} onChange={(e) => setInstallments(e.target.value)}>
+                {Array.from({ length: maxInstallments }, (_, i) => i + 1).map((i) => (
                   <option key={i} value={i}>{i === 1 ? 'À vista' : `${i}x`}</option>
                 ))}
               </select>
             </div>
           )}
         </div>
-        {isCard && card && !editing && (
+        {n > 1 && (
+          <div className="field">
+            <label htmlFor="first">Começar na parcela nº</label>
+            <select id="first" className="input" value={start} onChange={(e) => setFirstNo(e.target.value)}>
+              {Array.from({ length: n }, (_, i) => i + 1).map((i) => (
+                <option key={i} value={i}>{i === 1 ? '1 (compra nova)' : `${i} (já paguei ${i === 2 ? 'a anterior' : `as ${i - 1} anteriores`})`}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {canSplit && (n > 1 || card) && (
           <p className="small muted" style={{ marginTop: -4 }}>
-            {n > 1 && cents > 0 ? `${n}x de ${money(Math.floor(cents / n))} · ` : ''}
-            1ª parcela na fatura que vence em {invoiceMonthFor(date, card).split('-').reverse().join('/')}
+            {n > 1 && cents > 0 ? `${n}x de ${money(installmentAmounts(cents, n).each)} · ` : ''}
+            {start > 1 ? `Lança da ${start}/${n} à ${n}/${n} · ` : ''}
+            {card
+              ? `${start}ª parcela na fatura que vence em ${addMonths(invoiceMonthFor(date, card), start - 1).split('-').reverse().join('/')}`
+              : 'As próximas ficam pendentes, uma por mês, até você marcar como pagas'}
           </p>
         )}
         {canRepeat && (
@@ -222,10 +245,10 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
         )}
         {!isCard && (
           <label className="check">
-            <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+            <input type="checkbox" checked={isPaid} onChange={(e) => setPaid(e.target.checked)} />
             {repeating
               ? `Marcar como ${type === 'income' ? 'recebido' : 'pago'} automaticamente em cada data`
-              : type === 'income' ? 'Já recebido' : type === 'transfer' ? 'Já efetivada' : 'Já pago'}
+              : type === 'income' ? 'Já recebido' : type === 'transfer' ? 'Já efetivada' : n > 1 ? `${start}ª parcela já paga` : 'Já pago'}
           </label>
         )}
         {editing && tx.recurrenceId && (
