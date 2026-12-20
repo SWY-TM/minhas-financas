@@ -51,9 +51,10 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Progress({ value, max }: { value: number; max: number }) {
+/** goal: encher a barra é bom (fatura paga). Sem ele, ela é um limite e alerta perto do fim. */
+export function Progress({ value, max, goal }: { value: number; max: number; goal?: boolean }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0
-  const cls = value > max ? 'over' : pct >= 80 ? 'warn' : ''
+  const cls = goal ? (value >= max ? 'done' : '') : value > max ? 'over' : pct >= 80 ? 'warn' : ''
   return (
     <div className="bar-track" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       <div className={`bar-fill ${cls}`} style={{ width: `${pct}%` }} />

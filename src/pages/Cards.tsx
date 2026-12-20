@@ -81,7 +81,7 @@ export function Cards({ month, setMonth }: { month: string; setMonth: (m: string
                   <div className={`stat-value ${open > 0 ? 'neg' : ''}`}>{money(Math.max(0, open))}</div>
                 </div>
               </div>
-              {inv.total > 0 && <Progress value={inv.paid} max={inv.total} />}
+              {inv.total > 0 && <Progress value={inv.paid} max={inv.total} goal />}
               <div className="modal-actions" style={{ marginBottom: 8 }}>
                 <button className="btn" onClick={() => setReconciling(true)}>✓ Conferir com a fatura do banco</button>
                 <button className="btn primary" disabled={open <= 0} onClick={() => setPaying(true)}>Pagar fatura</button>
