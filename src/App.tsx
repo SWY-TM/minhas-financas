@@ -8,6 +8,7 @@ import { Budget } from './pages/Budget'
 import { Settings } from './pages/Settings'
 import { UpdateBanner } from './components/UpdateBanner'
 import './lib/pwa'
+import './lib/theme'
 
 type Page = 'dashboard' | 'transactions' | 'cards' | 'budget' | 'settings'
 

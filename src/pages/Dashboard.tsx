@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { db } from '../lib/db'
 import { accountBalances, expensesByCategory, invoiceFor, monthTotals } from '../lib/finance'
 import { addMonths, dateLabel, money, monthLabel, monthShort, today } from '../lib/format'
+import { useTheme } from '../lib/theme'
 import { MonthPicker, Progress } from '../components/ui'
 import { CategoryPie } from '../components/CategoryPie'
 
@@ -33,6 +34,26 @@ function EyeIcon({ off }: { off: boolean }) {
       <circle cx="12" cy="12" r="3" />
       {off && <path d="M4 4l16 16" />}
     </svg>
+  )
+}
+
+function ThemeButton() {
+  const [theme, toggle] = useTheme()
+  const label = theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'
+  return (
+    <button className="theme-btn" onClick={toggle} aria-label={label} title={label}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {theme === 'dark' ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </>
+        ) : (
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+        )}
+      </svg>
+    </button>
   )
 }
 
@@ -99,9 +120,10 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head with-theme">
         <h1>Painel</h1>
         <MonthPicker value={month} onChange={setMonth} />
+        <ThemeButton />
       </div>
 
       {budgetAlerts.length > 0 && (

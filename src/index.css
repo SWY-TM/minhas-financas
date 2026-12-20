@@ -34,31 +34,30 @@
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --surface-2: #232323;
-    --text: #efefef;
-    --text-2: #9c9c9c;
-    --border: rgba(255, 255, 255, 0.1);
-    --grid: #303030;
-    --axis: #474747;
-    --accent: #338ced;
-    --income: #53c556;
-    --expense: #eb6263;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
-    --series-other: #6b6b6b;
-    --shadow: none;
-  }
+/* data-theme vem de public/tema.js e src/lib/theme.ts: escolha da pessoa ou, sem ela, o tema do aparelho */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #232323;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --border: rgba(255, 255, 255, 0.1);
+  --grid: #303030;
+  --axis: #474747;
+  --accent: #338ced;
+  --income: #53c556;
+  --expense: #eb6263;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --series-other: #6b6b6b;
+  --shadow: none;
 }
 
 * { box-sizing: border-box; }
@@ -177,10 +176,18 @@ main { flex: 1; min-width: 0; padding: 16px 16px 96px; max-width: 1100px; margin
 .stat-label-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .eye-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: -12px -10px -12px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
 .eye-btn:hover { background: var(--surface-2); }
+.theme-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.theme-btn:hover { background: var(--surface-2); }
 .month-picker { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
 .month-picker button { border: 0; background: none; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; }
 .month-picker button:hover { background: var(--surface-2); }
 .month-picker span { min-width: 140px; text-align: center; font-weight: 600; }
+/* Painel: título, mês e tema na mesma linha; no celular o mês desce e ocupa a largura toda */
+.with-theme h1 { margin-right: auto; }
+@media (max-width: 479px) {
+  .with-theme .month-picker { order: 1; flex: 1 0 100%; }
+  .with-theme .month-picker span { flex: 1; }
+}
 
 .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .toolbar .input { flex: 1; min-width: 140px; width: auto; }
