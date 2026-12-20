@@ -44,7 +44,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
   const budgets = useLiveQuery(() => db.budgets.toArray(), []) ?? []
 
   const [hideIncome, toggleHideIncome] = useHideIncome()
-  const incomeMoney = (v: number) => (hideIncome ? HIDDEN : money(v))
+  const privateMoney = (v: number) => (hideIncome ? HIDDEN : money(v))
 
   const totals = monthTotals(txs, month)
   const balance = [...accountBalances(accounts, txs, today()).values()].reduce((a, b) => a + b, 0)
@@ -91,12 +91,12 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
           <div className="stat-label stat-label-row">
             Receitas do mês
             <button className="eye-btn" onClick={toggleHideIncome}
-              aria-label={hideIncome ? 'Mostrar receitas e resultado' : 'Ocultar receitas e resultado'}
-              title={hideIncome ? 'Mostrar receitas e resultado' : 'Ocultar receitas e resultado'}>
+              aria-label={hideIncome ? 'Mostrar receitas, resultado e saldo' : 'Ocultar receitas, resultado e saldo'}
+              title={hideIncome ? 'Mostrar receitas, resultado e saldo' : 'Ocultar receitas, resultado e saldo'}>
               <EyeIcon off={hideIncome} />
             </button>
           </div>
-          <div className="stat-value pos">{incomeMoney(totals.income)}</div>
+          <div className="stat-value pos">{privateMoney(totals.income)}</div>
         </div>
         <div className="panel stat">
           <div className="stat-label">Despesas do mês</div>
@@ -105,12 +105,12 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
         <div className="panel stat">
           <div className="stat-label">Resultado</div>
           {/* Resultado + despesas revelaria a receita: some junto, inclusive a cor */}
-          <div className={`stat-value ${hideIncome ? '' : totals.net >= 0 ? 'pos' : 'neg'}`}>{incomeMoney(totals.net)}</div>
+          <div className={`stat-value ${hideIncome ? '' : totals.net >= 0 ? 'pos' : 'neg'}`}>{privateMoney(totals.net)}</div>
           {!hideIncome && savingsRate != null && <div className="small muted">{savingsRate.toFixed(0)}% da renda poupada</div>}
         </div>
         <div className="panel stat">
           <div className="stat-label">Saldo em contas (hoje)</div>
-          <div className="stat-value">{money(balance)}</div>
+          <div className="stat-value">{privateMoney(balance)}</div>
         </div>
       </div>
 
@@ -120,7 +120,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
             <div className="panel-head">
               <h2>A pagar e a receber</h2>
               <span className="small num">
-                <span className="pos">+{incomeMoney(pendingIn)}</span> · <span className="neg">−{money(pendingOut)}</span>
+                <span className="pos">+{privateMoney(pendingIn)}</span> · <span className="neg">−{money(pendingOut)}</span>
               </span>
             </div>
             <ul className="list">
@@ -137,7 +137,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
                       </div>
                     </div>
                     <div className={`num ${x.type === 'income' ? 'pos' : 'neg'}`}>
-                      {x.type === 'income' ? `+ ${incomeMoney(x.amount)}` : `− ${money(x.amount)}`}
+                      {x.type === 'income' ? `+ ${privateMoney(x.amount)}` : `− ${money(x.amount)}`}
                     </div>
                     <button className="btn sm" onClick={() => db.transactions.update(x.id, { paid: true })}>
                       {x.type === 'income' ? 'Recebi' : 'Paguei'}

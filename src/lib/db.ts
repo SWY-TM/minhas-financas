@@ -134,13 +134,26 @@ db.version(4)
     for (const c of NEW_IN_V4) if (!names.has(c.name.toLowerCase())) await cats.add(c as Category)
   })
 
+const VEICULO: Omit<Category, 'id'> = { name: 'Veículo', kind: 'expense', color: '#f2a600', icon: '🚙' }
+const ACADEMIA: Omit<Category, 'id'> = { name: 'Academia', kind: 'expense', color: '#ee7fac', icon: '🏋️' }
+
+db.version(5)
+  .stores({})
+  .upgrade(async (tx) => {
+    const cats = tx.table<Category, number>('categories')
+    const names = new Set((await cats.toArray()).map((c) => c.name.toLowerCase()))
+    for (const c of [VEICULO, ACADEMIA]) if (!names.has(c.name.toLowerCase())) await cats.add(c as Category)
+  })
+
 const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
   { name: 'Moradia', kind: 'expense', color: '#257de0', icon: '🏠' },
   { name: 'Mercado', kind: 'expense', color: '#f47230', icon: '🛒' },
   { name: 'Restaurantes', kind: 'expense', color: '#00b894', icon: '🍽️' },
   { name: 'Transporte', kind: 'expense', color: '#f2a600', icon: '🚗' },
   ...NEW_IN_V3,
+  VEICULO,
   { name: 'Saúde', kind: 'expense', color: '#ee7fac', icon: '💊' },
+  ACADEMIA,
   { name: 'Educação', kind: 'expense', color: '#008a17', icon: '📚' },
   { name: 'Lazer', kind: 'expense', color: '#6a4ce2', icon: '🎉' },
   { name: 'Assinaturas', kind: 'expense', color: '#ec4647', icon: '📺' },
