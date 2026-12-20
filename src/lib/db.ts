@@ -155,6 +155,16 @@ db.version(6)
     if (!names.has('celular')) await cats.add(CELULAR as Category)
   })
 
+const BELEZA: Omit<Category, 'id'> = { name: 'Beleza', kind: 'expense', color: '#ec4647', icon: '💅' }
+
+db.version(7)
+  .stores({})
+  .upgrade(async (tx) => {
+    const cats = tx.table<Category, number>('categories')
+    const names = new Set((await cats.toArray()).map((c) => c.name.toLowerCase()))
+    if (!names.has('beleza')) await cats.add(BELEZA as Category)
+  })
+
 const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
   { name: 'Moradia', kind: 'expense', color: '#257de0', icon: '🏠' },
   { name: 'Mercado', kind: 'expense', color: '#f47230', icon: '🛒' },
@@ -164,6 +174,7 @@ const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
   VEICULO,
   { name: 'Saúde', kind: 'expense', color: '#ee7fac', icon: '💊' },
   ACADEMIA,
+  BELEZA,
   { name: 'Educação', kind: 'expense', color: '#008a17', icon: '📚' },
   { name: 'Lazer', kind: 'expense', color: '#6a4ce2', icon: '🎉' },
   { name: 'Assinaturas', kind: 'expense', color: '#ec4647', icon: '📺' },
