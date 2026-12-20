@@ -3,7 +3,7 @@
 Personal expense tracker that runs in the browser and installs on your phone (PWA).
 Your data stays **only on your device**: no account, no login, no server.
 
-**Use it:** https://SEU-USUARIO.github.io/minhas-financas/ · **Manual:** [docs/Manual-Minhas-Financas.pdf](docs/Manual-Minhas-Financas.pdf)
+**Use it:** https://swy-tm.github.io/minhas-financas/ · **Manual:** [docs/Manual-Minhas-Financas.pdf](docs/Manual-Minhas-Financas.pdf)
 
 ## What it does
 
