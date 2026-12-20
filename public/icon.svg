@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#257de0"/>
+  <!-- carteira -->
+  <rect x="96" y="150" width="320" height="230" rx="36" fill="#ffffff"/>
+  <path d="M96 196 a36 36 0 0 1 36 -36 h236 l-26 -40 a18 18 0 0 0 -22 -7 L132 160 z" fill="#dbe9fb"/>
+  <rect x="300" y="226" width="116" height="80" rx="24" fill="#cfe1f8"/>
+  <!-- moeda -->
+  <circle cx="340" cy="266" r="26" fill="#f2a600"/>
+  <circle cx="340" cy="266" r="15" fill="none" stroke="#ffd76a" stroke-width="6"/>
+</svg>

@@ -1,0 +1,218 @@
+import { useMemo } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { db } from '../lib/db'
+import { accountBalances, expensesByCategory, invoiceFor, monthTotals } from '../lib/finance'
+import { addMonths, dateLabel, money, monthLabel, monthShort, today } from '../lib/format'
+import { MonthPicker, Progress } from '../components/ui'
+import { CategoryPie } from '../components/CategoryPie'
+
+const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+
+export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
+  const txs = useLiveQuery(() => db.transactions.toArray(), []) ?? []
+  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.archived).toArray(), []) ?? []
+  const cards = useLiveQuery(() => db.cards.filter((c) => !c.archived).toArray(), []) ?? []
+  const categories = useLiveQuery(() => db.categories.toArray(), []) ?? []
+  const budgets = useLiveQuery(() => db.budgets.toArray(), []) ?? []
+
+  const totals = monthTotals(txs, month)
+  const balance = [...accountBalances(accounts, txs, today()).values()].reduce((a, b) => a + b, 0)
+  const catName = (id: number) => categories.find((c) => c.id === id)
+  const byCat = [...expensesByCategory(txs, month).entries()]
+    .map(([id, value]) => ({ id, value, cat: catName(id) }))
+    .sort((a, b) => b.value - a.value)
+  const savingsRate = totals.income > 0 ? (totals.net / totals.income) * 100 : null
+
+  const history = useMemo(
+    () =>
+      Array.from({ length: 6 }, (_, i) => {
+        const m = addMonths(month, i - 5)
+        const t = monthTotals(txs, m)
+        return { month: m, label: monthShort(m), Receitas: t.income / 100, Despesas: t.expense / 100 }
+      }),
+    [txs, month],
+  )
+
+  const budgetRows = budgets
+    .filter((b) => b.amount > 0)
+    .map((b) => ({ ...b, cat: catName(b.categoryId), spent: expensesByCategory(txs, month).get(b.categoryId) ?? 0 }))
+    .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
+
+  const invoices = cards.map((c) => ({ card: c, inv: invoiceFor(c.id, month, txs) })).filter((x) => x.inv.total > 0)
+
+  // Pendências: tudo que ainda não foi pago/recebido até o fim do mês visto (inclui atrasados)
+  const t = today()
+  const pending = txs
+    .filter((x) => !x.paid && x.date <= `${month}-31`)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const pendingIn = pending.filter((x) => x.type === 'income').reduce((s, x) => s + x.amount, 0)
+  const pendingOut = pending.filter((x) => x.type !== 'income').reduce((s, x) => s + x.amount, 0)
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Painel</h1>
+        <MonthPicker value={month} onChange={setMonth} />
+      </div>
+
+      <div className="stats">
+        <div className="panel stat">
+          <div className="stat-label">Receitas do mês</div>
+          <div className="stat-value pos">{money(totals.income)}</div>
+        </div>
+        <div className="panel stat">
+          <div className="stat-label">Despesas do mês</div>
+          <div className="stat-value neg">{money(totals.expense)}</div>
+        </div>
+        <div className="panel stat">
+          <div className="stat-label">Resultado</div>
+          <div className={`stat-value ${totals.net >= 0 ? 'pos' : 'neg'}`}>{money(totals.net)}</div>
+          {savingsRate != null && <div className="small muted">{savingsRate.toFixed(0)}% da renda poupada</div>}
+        </div>
+        <div className="panel stat">
+          <div className="stat-label">Saldo em contas (hoje)</div>
+          <div className="stat-value">{money(balance)}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-2">
+        {pending.length > 0 && (
+          <section className="panel" style={{ gridColumn: '1 / -1' }}>
+            <div className="panel-head">
+              <h2>A pagar e a receber</h2>
+              <span className="small num">
+                <span className="pos">+{money(pendingIn)}</span> · <span className="neg">−{money(pendingOut)}</span>
+              </span>
+            </div>
+            <ul className="list">
+              {pending.slice(0, 8).map((x) => {
+                const c = x.categoryId != null ? catName(x.categoryId) : undefined
+                const late = x.date < t
+                return (
+                  <li key={x.id} className="list-item">
+                    <div className="avatar">{c?.icon ?? (x.type === 'transfer' ? '🔁' : '•')}</div>
+                    <div className="list-main">
+                      <div className="list-title">{x.description}{x.recurrenceId && ' 🔁'}</div>
+                      <div className={`list-sub ${late ? 'neg' : ''}`}>
+                        {late ? '⚠ Atrasado · ' : x.date === t ? 'Hoje · ' : ''}{dateLabel(x.date)}
+                      </div>
+                    </div>
+                    <div className={`num ${x.type === 'income' ? 'pos' : 'neg'}`}>
+                      {x.type === 'income' ? '+' : '−'} {money(x.amount)}
+                    </div>
+                    <button className="btn sm" onClick={() => db.transactions.update(x.id, { paid: true })}>
+                      {x.type === 'income' ? 'Recebi' : 'Paguei'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {pending.length > 8 && <p className="small muted">e mais {pending.length - 8} na aba Lançamentos.</p>}
+          </section>
+        )}
+
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Despesas por categoria</h2>
+            <span className="small muted">{monthLabel(month)}</span>
+          </div>
+          {byCat.length === 0 ? (
+            <p className="empty">Nenhuma despesa neste mês.</p>
+          ) : (
+            <CategoryPie
+              data={byCat.map((r) => ({
+                key: String(r.id),
+                label: r.cat ? `${r.cat.icon} ${r.cat.name}` : 'Sem categoria',
+                value: r.value,
+              }))}
+            />
+          )}
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Receitas e despesas por mês</h2>
+            <div className="legend">
+              <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>
+              <span><i style={{ background: 'var(--series-2)' }} />Despesas</span>
+            </div>
+          </div>
+          <div style={{ height: 240 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={history} barGap={2} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--grid)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} tick={{ fill: 'var(--text-2)', fontSize: 12 }} />
+                <YAxis tickLine={false} axisLine={false} width={48} tick={{ fill: 'var(--text-2)', fontSize: 12 }}
+                  tickFormatter={(v: number) => compact.format(v)} />
+                <Tooltip
+                  cursor={{ fill: 'var(--surface-2)' }}
+                  content={({ active, payload }) =>
+                    active && payload?.length ? (
+                      <div className="chart-tooltip">
+                        <div className="t">{monthLabel(payload[0].payload.month)}</div>
+                        {payload.map((p) => (
+                          <div key={String(p.dataKey)} className="num">
+                            <span className="legend"><span><i style={{ background: p.color }} />{p.name}</span></span>{' '}
+                            {money(Math.round(Number(p.value) * 100))}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null
+                  }
+                />
+                <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="Despesas" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head"><h2>Orçamento do mês</h2></div>
+          {budgetRows.length === 0 ? (
+            <p className="empty">Defina limites por categoria na aba Orçamento.</p>
+          ) : (
+            budgetRows.slice(0, 6).map((b) => (
+              <div key={b.categoryId} style={{ marginBottom: 12 }}>
+                <div className="row small" style={{ marginBottom: 4 }}>
+                  <span>{b.cat?.icon} {b.cat?.name}</span>
+                  <span className="num" style={{ textAlign: 'right' }}>
+                    {money(b.spent)} <span className="muted">de {money(b.amount)}</span>
+                  </span>
+                </div>
+                <Progress value={b.spent} max={b.amount} />
+              </div>
+            ))
+          )}
+        </section>
+
+        <section className="panel">
+          <div className="panel-head"><h2>Faturas que vencem neste mês</h2></div>
+          {invoices.length === 0 ? (
+            <p className="empty">Nenhuma fatura com valor neste mês.</p>
+          ) : (
+            <ul className="list">
+              {invoices.map(({ card, inv }) => {
+                const open = inv.total - inv.paid
+                return (
+                  <li className="list-item" key={card.id}>
+                    <div className="avatar">💳</div>
+                    <div className="list-main">
+                      <div className="list-title">{card.name}</div>
+                      <div className="list-sub">Vence dia {card.dueDay}</div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="num">{money(inv.total)}</div>
+                      <div className={`small ${open <= 0 ? 'pos' : 'muted'}`}>{open <= 0 ? '✓ Paga' : `Em aberto ${money(open)}`}</div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </>
+  )
+}

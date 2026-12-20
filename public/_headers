@@ -1,0 +1,21 @@
+# Regras do servidor (Netlify e Cloudflare Pages leem este arquivo; `npm run preview` também aplica o bloco /*).
+
+/*
+  # O app só carrega código dele mesmo. A exceção é o leitor de fotos (OCR), baixado do jsDelivr.
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Sempre buscar a versão mais nova destes (é por eles que o app descobre que há atualização)
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+
+# Arquivos com hash no nome nunca mudam
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
