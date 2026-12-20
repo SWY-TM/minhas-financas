@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { db } from '../lib/db'
 import { accountBalances, expensesByCategory, invoiceFor, monthTotals } from '../lib/finance'
 import { addMonths, dateLabel, money, monthLabel, monthShort, today } from '../lib/format'
@@ -87,6 +87,8 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
   // Gráfico mensal: null = geral; senão, só as despesas da categoria escolhida
   const [chartCat, setChartCat] = useState<number | null>(null)
   const showIncomeBars = !hideIncome && chartCat == null
+  // Limite da categoria escolhida; o mesmo valor vale para todos os meses
+  const chartLimit = chartCat == null ? 0 : budgets.find((b) => b.categoryId === chartCat)?.amount ?? 0
   const hasUncategorized = txs.some((x) => x.type === 'expense' && x.categoryId == null)
 
   const history = useMemo(
@@ -242,6 +244,7 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
             <div className="legend">
               {showIncomeBars && <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>}
               <span><i style={{ background: 'var(--series-2)' }} />Despesas</span>
+              {chartLimit > 0 && <span><i className="dash" />Limite {money(chartLimit)}</span>}
             </div>
           </div>
           <select className="input chart-filter" aria-label="Categoria do gráfico"
@@ -256,8 +259,9 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
             <p className="empty">Nenhuma despesa nesta categoria nos seis meses até {monthLabel(month)}.</p>
           ) : (
             <div style={{ height: 240 }}>
+              {/* A key recria o gráfico ao trocar as séries; sem ela, Receitas volta à direita de Despesas */}
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={history} barGap={2} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+                <BarChart key={showIncomeBars ? 'receitas-despesas' : 'despesas'} data={history} barGap={2} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--grid)" />
                   <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} tick={{ fill: 'var(--text-2)', fontSize: 12 }} />
                   <YAxis tickLine={false} axisLine={false} width={48} tick={{ fill: 'var(--text-2)', fontSize: 12 }}
@@ -280,6 +284,10 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
                   />
                   {showIncomeBars && <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />}
                   <Bar dataKey="Despesas" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                  {chartLimit > 0 && (
+                    <ReferenceLine className="limit-line" y={chartLimit / 100} ifOverflow="extendDomain"
+                      stroke="var(--text)" strokeWidth={1.5} strokeDasharray="6 4" />
+                  )}
                 </BarChart>
               </ResponsiveContainer>
             </div>
