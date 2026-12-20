@@ -9,6 +9,8 @@ export interface ParsedItem {
   amount: number // centavos, sempre positivo
   /** -1 = saída/débito, 1 = entrada/crédito, 0 = o extrato não indica */
   sign: -1 | 0 | 1
+  /** O favorecido é o próprio titular do extrato: transferência, não gasto */
+  ownTransfer?: boolean
 }
 
 export type SourceFormat = 'ofx' | 'csv' | 'text'
@@ -27,7 +29,8 @@ export function parseAny(text: string, filename = ''): ParsedItem[] {
     const items = parseCSV(text)
     return items.length ? items : parseText(text.replace(/[;,\t]/g, '   '))
   }
-  return parseText(text)
+  const blocks = parseLedger(text)
+  return blocks.length ? blocks : parseText(text)
 }
 
 // ---------------- valores e datas ----------------
@@ -129,6 +132,89 @@ export function parseText(text: string): ParsedItem[] {
     items.push({ date, description, amount: Math.abs(cents), sign })
   }
   return items
+}
+
+// ---------------- extrato em blocos (Bradesco) ----------------
+
+// Cabeçalho "Data | Histórico | Docto. | Crédito | Débito | Saldo"
+const LEDGER_HEADER = /^Data\s+Hist[oó]rico\s+Docto\.?\s+Cr[eé]dito.*D[eé]bito.*Saldo/i
+// [data] [histórico] documento valor saldo
+const LEDGER_ROW = /^(?:(\d{2}\/\d{2}\/\d{4})\s+)?(?:(.*?)\s+)?(\d{4,})\s+(-?\d[\d.]*,\d{2})\s+(-?\s?\d[\d.]*,\d{2})$/
+const LEDGER_PAGE_TOP = /^(Bradesco (Celular|Internet Banking|Net Empresa)|Data: |Nome: |Extrato de: )/i
+
+/**
+ * Extrato em que cada lançamento ocupa até 3 linhas:
+ *   PIX QR CODE DINAMICO            <- histórico
+ *   05/12/2026  0001234  10,00  990,00   <- [data] documento, valor, saldo
+ *   DES: PADARIA EXEMPLO 04/12      <- favorecido e data real da compra
+ * O sinal vem da variação do saldo, porque o texto não diz de que coluna é o valor.
+ */
+export function parseLedger(text: string): ParsedItem[] {
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (!lines.some((l) => LEDGER_HEADER.test(l))) return []
+  const holder = lines.find((l) => /^Nome: /i.test(l))?.slice(6).trim().toUpperCase() ?? ''
+
+  interface Row { date: string; title: string; details: string[]; amount: number; balance: number }
+  const rows: Row[] = []
+  let pending: string[] = [] // linhas sem valor desde o último lançamento
+  let date: string | null = null
+  let totals: { credit: number; debit: number } | null = null
+  let inTable = false
+
+  const closeDetails = () => { rows[rows.length - 1]?.details.push(...pending); pending = [] }
+  for (const line of lines) {
+    if (LEDGER_HEADER.test(line)) { inTable = true; continue }
+    if (!inTable || LEDGER_PAGE_TOP.test(line)) continue
+    const total = line.match(/^Total\s+(-?[\d.]+,\d{2})\s+(-?[\d.]+,\d{2})\s/i)
+    if (total) {
+      closeDetails()
+      totals ??= { credit: Math.abs(parseAmount(total[1])!), debit: Math.abs(parseAmount(total[2])!) }
+      inTable = false
+      continue
+    }
+    const m = line.match(LEDGER_ROW)
+    if (!m) { pending.push(line); continue }
+    if (m[1]) date = matchDate(m[1])?.date ?? date
+    // Sem histórico na própria linha, ele é a última linha pendente; as anteriores são do lançamento de cima
+    const title = m[2] ?? pending.pop() ?? ''
+    closeDetails()
+    const amount = Math.abs(parseAmount(m[4]) ?? 0)
+    if (date && amount) rows.push({ date, title, details: [], amount, balance: parseAmount(m[5]) ?? 0 })
+  }
+  closeDetails()
+
+  const signs = rows.map((r, i): -1 | 0 | 1 => {
+    const delta = i ? r.balance - rows[i - 1].balance : 0
+    return delta === r.amount ? 1 : delta === -r.amount ? -1 : 0
+  })
+  // O 1º lançamento não tem saldo anterior: descobre pelo total de créditos e débitos
+  if (totals && signs[0] === 0) {
+    const sum = (s: number) => rows.reduce((t, r, i) => t + (signs[i] === s ? r.amount : 0), 0)
+    if (sum(1) + rows[0].amount === totals.credit && sum(-1) === totals.debit) signs[0] = 1
+    else if (sum(-1) + rows[0].amount === totals.debit && sum(1) === totals.credit) signs[0] = -1
+  }
+
+  return rows.map((r, i) => {
+    const detail = r.details.join(' ')
+    const payee = detail.match(/^DES(?:T)?[:.]\s*(.+?)(?:\s+(\d{2})\/(\d{2}))?$/i)
+    let description = r.title
+    if (payee) description = payee[1]
+    else if (/COBRANCA/i.test(r.title) && detail) description = detail
+    else if (detail && !/^BCO:/i.test(detail)) description = `${r.title} - ${detail}`
+
+    // Compra no fim de semana é lançada na segunda: usa a data real, se for pouco antes
+    let when = r.date
+    if (payee?.[2]) {
+      const year = Number(r.date.slice(0, 4))
+      for (const y of [year, year - 1]) {
+        const real = makeDate(Number(payee[2]), Number(payee[3]), y)
+        if (real && real <= r.date && real >= addDays(r.date, -10)) { when = real; break }
+      }
+    }
+    const name = payee?.[1].toUpperCase() ?? ''
+    const ownTransfer = name.length >= 10 && name.includes(' ') && holder.startsWith(name)
+    return { date: when, description: description || 'Sem descrição', amount: r.amount, sign: signs[i], ...(ownTransfer && { ownTransfer }) }
+  })
 }
 
 // ---------------- OFX ----------------

@@ -71,9 +71,9 @@ export function ReconcileDialog({ onClose, initialTarget, initialMonth }: {
             amount: it.amount,
             type: it.type,
             skipReason: it.skipReason,
-            selected: !payment,
+            selected: !payment && !it.ownTransfer,
             categoryId: suggest(it.description, it.type).categoryId,
-            warning: payment ? 'Parece pagamento de fatura: registre em Cartões → Pagar fatura' : undefined,
+            warning: payment ? 'Parece pagamento de fatura: registre em Cartões → Pagar fatura' : it.ownTransfer ? 'Parece transferência para você mesmo: lance como Transferência, não como gasto' : undefined,
           }
         }),
       )

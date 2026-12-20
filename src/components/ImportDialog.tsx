@@ -62,14 +62,14 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
           const dup = seen.has(`${it.date}|${it.amount}`)
           return {
             id: i,
-            selected: !it.skipReason && !dup,
+            selected: !it.skipReason && !dup && !it.ownTransfer,
             date: it.date,
             description: it.description,
             amount: it.amount,
             type: it.type,
             categoryId: s.categoryId,
             source: s.source,
-            warning: it.skipReason ?? (dup ? 'Possível duplicado: já existe lançamento igual' : undefined),
+            warning: it.skipReason ?? (dup ? 'Possível duplicado: já existe lançamento igual' : it.ownTransfer ? 'Parece transferência para você mesmo: lance como Transferência, não como gasto' : undefined),
           }
         }),
       )
