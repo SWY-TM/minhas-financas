@@ -50,7 +50,7 @@ export default function App() {
         {nav}
       </aside>
       <main>
-        {page === 'dashboard' && <Dashboard {...props} />}
+        {page === 'dashboard' && <Dashboard {...props} onOpenBudget={() => setPage('budget')} />}
         {page === 'transactions' && <Transactions {...props} />}
         {page === 'cards' && <Cards {...props} />}
         {page === 'budget' && <Budget {...props} />}

@@ -36,7 +36,16 @@ function EyeIcon({ off }: { off: boolean }) {
   )
 }
 
-export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
+const MAX_ALERTS = 3
+const NO_CATEGORY = -1 // mesma chave usada por expensesByCategory
+
+interface DashboardProps {
+  month: string
+  setMonth: (m: string) => void
+  onOpenBudget: () => void
+}
+
+export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
   const txs = useLiveQuery(() => db.transactions.toArray(), []) ?? []
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.archived).toArray(), []) ?? []
   const cards = useLiveQuery(() => db.cards.filter((c) => !c.archived).toArray(), []) ?? []
@@ -54,20 +63,29 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
     .sort((a, b) => b.value - a.value)
   const savingsRate = totals.income > 0 ? (totals.net / totals.income) * 100 : null
 
+  // Gráfico mensal: null = geral; senão, só as despesas da categoria escolhida
+  const [chartCat, setChartCat] = useState<number | null>(null)
+  const showIncomeBars = !hideIncome && chartCat == null
+  const hasUncategorized = txs.some((x) => x.type === 'expense' && x.categoryId == null)
+
   const history = useMemo(
     () =>
       Array.from({ length: 6 }, (_, i) => {
         const m = addMonths(month, i - 5)
         const t = monthTotals(txs, m)
-        return { month: m, label: monthShort(m), Receitas: t.income / 100, Despesas: t.expense / 100 }
+        const expense = chartCat == null ? t.expense : expensesByCategory(txs, m).get(chartCat) ?? 0
+        return { month: m, label: monthShort(m), Receitas: t.income / 100, Despesas: expense / 100 }
       }),
-    [txs, month],
+    [txs, month, chartCat],
   )
 
   const budgetRows = budgets
     .filter((b) => b.amount > 0)
     .map((b) => ({ ...b, cat: catName(b.categoryId), spent: expensesByCategory(txs, month).get(b.categoryId) ?? 0 }))
     .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
+
+  // Mesmo limiar da barra amarela (80%); budgetRows já vem do mais estourado para o menos
+  const budgetAlerts = budgetRows.filter((b) => b.spent >= b.amount * 0.8)
 
   const invoices = cards.map((c) => ({ card: c, inv: invoiceFor(c.id, month, txs) })).filter((x) => x.inv.total > 0)
 
@@ -85,6 +103,34 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
         <h1>Painel</h1>
         <MonthPicker value={month} onChange={setMonth} />
       </div>
+
+      {budgetAlerts.length > 0 && (
+        <section className="panel budget-alert" aria-label="Avisos do orçamento">
+          <div className="panel-head">
+            <h2>Atenção ao orçamento</h2>
+            <button className="btn sm" onClick={onOpenBudget}>Ver orçamento</button>
+          </div>
+          <ul>
+            {budgetAlerts.slice(0, MAX_ALERTS).map((b) => {
+              const left = b.amount - b.spent
+              return (
+                <li key={b.categoryId}>
+                  <i className={left < 0 ? 'over' : 'warn'} />
+                  <span>
+                    <b>{b.cat ? `${b.cat.icon} ${b.cat.name}` : 'Sem categoria'}</b>:{' '}
+                    {left < 0 ? <><span className="num neg">{money(-left)}</span> acima do limite</>
+                      : left === 0 ? 'limite atingido'
+                      : <>{Math.floor((b.spent / b.amount) * 100)}% do limite, restam <span className="num">{money(left)}</span></>}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {budgetAlerts.length > MAX_ALERTS && (
+            <p className="small muted">e mais {budgetAlerts.length - MAX_ALERTS} na aba Orçamento.</p>
+          )}
+        </section>
+      )}
 
       <div className="stats">
         <div className="panel stat">
@@ -170,40 +216,52 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
 
         <section className="panel">
           <div className="panel-head">
-            <h2>{hideIncome ? 'Despesas por mês' : 'Receitas e despesas por mês'}</h2>
+            <h2>{showIncomeBars ? 'Receitas e despesas por mês' : 'Despesas por mês'}</h2>
             <div className="legend">
-              {!hideIncome && <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>}
+              {showIncomeBars && <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>}
               <span><i style={{ background: 'var(--series-2)' }} />Despesas</span>
             </div>
           </div>
-          <div style={{ height: 240 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={history} barGap={2} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--grid)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} tick={{ fill: 'var(--text-2)', fontSize: 12 }} />
-                <YAxis tickLine={false} axisLine={false} width={48} tick={{ fill: 'var(--text-2)', fontSize: 12 }}
-                  tickFormatter={(v: number) => compact.format(v)} />
-                <Tooltip
-                  cursor={{ fill: 'var(--surface-2)' }}
-                  content={({ active, payload }) =>
-                    active && payload?.length ? (
-                      <div className="chart-tooltip">
-                        <div className="t">{monthLabel(payload[0].payload.month)}</div>
-                        {payload.map((p) => (
-                          <div key={String(p.dataKey)} className="num">
-                            <span className="legend"><span><i style={{ background: p.color }} />{p.name}</span></span>{' '}
-                            {money(Math.round(Number(p.value) * 100))}
-                          </div>
-                        ))}
-                      </div>
-                    ) : null
-                  }
-                />
-                {!hideIncome && <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />}
-                <Bar dataKey="Despesas" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <select className="input chart-filter" aria-label="Categoria do gráfico"
+            value={chartCat ?? ''} onChange={(e) => setChartCat(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Geral</option>
+            {categories.filter((c) => c.kind === 'expense').map((c) => (
+              <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+            ))}
+            {hasUncategorized && <option value={NO_CATEGORY}>Sem categoria</option>}
+          </select>
+          {chartCat != null && history.every((h) => h.Despesas === 0) ? (
+            <p className="empty">Nenhuma despesa nesta categoria nos seis meses até {monthLabel(month)}.</p>
+          ) : (
+            <div style={{ height: 240 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={history} barGap={2} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke="var(--grid)" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} tick={{ fill: 'var(--text-2)', fontSize: 12 }} />
+                  <YAxis tickLine={false} axisLine={false} width={48} tick={{ fill: 'var(--text-2)', fontSize: 12 }}
+                    tickFormatter={(v: number) => compact.format(v)} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--surface-2)' }}
+                    content={({ active, payload }) =>
+                      active && payload?.length ? (
+                        <div className="chart-tooltip">
+                          <div className="t">{monthLabel(payload[0].payload.month)}</div>
+                          {payload.map((p) => (
+                            <div key={String(p.dataKey)} className="num">
+                              <span className="legend"><span><i style={{ background: p.color }} />{p.name}</span></span>{' '}
+                              {money(Math.round(Number(p.value) * 100))}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null
+                    }
+                  />
+                  {showIncomeBars && <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />}
+                  <Bar dataKey="Despesas" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </section>
 
         <section className="panel">
