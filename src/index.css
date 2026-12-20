@@ -174,6 +174,9 @@ main { flex: 1; min-width: 0; padding: 16px 16px 96px; max-width: 1100px; margin
 .segmented button { flex: 1; border: 0; background: none; padding: 7px 4px; border-radius: 8px; cursor: pointer; color: var(--text-2); font-weight: 550; font-size: 0.9rem; }
 .segmented button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 
+.stat-label-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.eye-btn { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: -12px -10px -12px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
+.eye-btn:hover { background: var(--surface-2); }
 .month-picker { display: inline-flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
 .month-picker button { border: 0; background: none; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 1.1rem; }
 .month-picker button:hover { background: var(--surface-2); }

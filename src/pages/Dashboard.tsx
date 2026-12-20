@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { db } from '../lib/db'
@@ -9,12 +9,42 @@ import { CategoryPie } from '../components/CategoryPie'
 
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 
+const HIDE_INCOME_KEY = 'painel.ocultarReceitas'
+const HIDDEN = 'R$ ••••'
+
+/** Preferência guardada só neste aparelho; sem armazenamento, vale até fechar o app */
+function useHideIncome(): [boolean, () => void] {
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(HIDE_INCOME_KEY) === '1' } catch { return false }
+  })
+  const toggle = () => {
+    const next = !hidden
+    setHidden(next)
+    try { localStorage.setItem(HIDE_INCOME_KEY, next ? '1' : '0') } catch { /* segue só na memória */ }
+  }
+  return [hidden, toggle]
+}
+
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  )
+}
+
 export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const txs = useLiveQuery(() => db.transactions.toArray(), []) ?? []
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.archived).toArray(), []) ?? []
   const cards = useLiveQuery(() => db.cards.filter((c) => !c.archived).toArray(), []) ?? []
   const categories = useLiveQuery(() => db.categories.toArray(), []) ?? []
   const budgets = useLiveQuery(() => db.budgets.toArray(), []) ?? []
+
+  const [hideIncome, toggleHideIncome] = useHideIncome()
+  const incomeMoney = (v: number) => (hideIncome ? HIDDEN : money(v))
 
   const totals = monthTotals(txs, month)
   const balance = [...accountBalances(accounts, txs, today()).values()].reduce((a, b) => a + b, 0)
@@ -58,8 +88,15 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
 
       <div className="stats">
         <div className="panel stat">
-          <div className="stat-label">Receitas do mês</div>
-          <div className="stat-value pos">{money(totals.income)}</div>
+          <div className="stat-label stat-label-row">
+            Receitas do mês
+            <button className="eye-btn" onClick={toggleHideIncome}
+              aria-label={hideIncome ? 'Mostrar receitas e resultado' : 'Ocultar receitas e resultado'}
+              title={hideIncome ? 'Mostrar receitas e resultado' : 'Ocultar receitas e resultado'}>
+              <EyeIcon off={hideIncome} />
+            </button>
+          </div>
+          <div className="stat-value pos">{incomeMoney(totals.income)}</div>
         </div>
         <div className="panel stat">
           <div className="stat-label">Despesas do mês</div>
@@ -67,8 +104,9 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
         </div>
         <div className="panel stat">
           <div className="stat-label">Resultado</div>
-          <div className={`stat-value ${totals.net >= 0 ? 'pos' : 'neg'}`}>{money(totals.net)}</div>
-          {savingsRate != null && <div className="small muted">{savingsRate.toFixed(0)}% da renda poupada</div>}
+          {/* Resultado + despesas revelaria a receita: some junto, inclusive a cor */}
+          <div className={`stat-value ${hideIncome ? '' : totals.net >= 0 ? 'pos' : 'neg'}`}>{incomeMoney(totals.net)}</div>
+          {!hideIncome && savingsRate != null && <div className="small muted">{savingsRate.toFixed(0)}% da renda poupada</div>}
         </div>
         <div className="panel stat">
           <div className="stat-label">Saldo em contas (hoje)</div>
@@ -82,7 +120,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
             <div className="panel-head">
               <h2>A pagar e a receber</h2>
               <span className="small num">
-                <span className="pos">+{money(pendingIn)}</span> · <span className="neg">−{money(pendingOut)}</span>
+                <span className="pos">+{incomeMoney(pendingIn)}</span> · <span className="neg">−{money(pendingOut)}</span>
               </span>
             </div>
             <ul className="list">
@@ -99,7 +137,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
                       </div>
                     </div>
                     <div className={`num ${x.type === 'income' ? 'pos' : 'neg'}`}>
-                      {x.type === 'income' ? '+' : '−'} {money(x.amount)}
+                      {x.type === 'income' ? `+ ${incomeMoney(x.amount)}` : `− ${money(x.amount)}`}
                     </div>
                     <button className="btn sm" onClick={() => db.transactions.update(x.id, { paid: true })}>
                       {x.type === 'income' ? 'Recebi' : 'Paguei'}
@@ -132,9 +170,9 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
 
         <section className="panel">
           <div className="panel-head">
-            <h2>Receitas e despesas por mês</h2>
+            <h2>{hideIncome ? 'Despesas por mês' : 'Receitas e despesas por mês'}</h2>
             <div className="legend">
-              <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>
+              {!hideIncome && <span><i style={{ background: 'var(--series-1)' }} />Receitas</span>}
               <span><i style={{ background: 'var(--series-2)' }} />Despesas</span>
             </div>
           </div>
@@ -161,7 +199,7 @@ export function Dashboard({ month, setMonth }: { month: string; setMonth: (m: st
                     ) : null
                   }
                 />
-                <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                {!hideIncome && <Bar dataKey="Receitas" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={22} />}
                 <Bar dataKey="Despesas" fill="var(--series-2)" radius={[4, 4, 0, 0]} maxBarSize={22} />
               </BarChart>
             </ResponsiveContainer>
