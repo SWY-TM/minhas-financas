@@ -164,6 +164,13 @@ main { flex: 1; min-width: 0; padding: 16px 16px 96px; max-width: 1100px; margin
   border: 1px solid var(--border); background: var(--surface-2);
   outline: none;
 }
+.input { min-width: 0; max-width: 100%; }
+/* Safari do iPhone: o campo de data ignora a largura e cresce até caber o texto ("21 de dez. de 2026"),
+   invadindo o campo ao lado. Sem a aparência nativa ele respeita a coluna; a altura acompanha os outros campos. */
+@supports (-webkit-touch-callout: none) {
+  input[type=date].input { -webkit-appearance: none; appearance: none; display: block; min-height: calc(1.45em + 22px); text-align: left; }
+  input[type=date].input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
@@ -253,7 +260,7 @@ main { flex: 1; min-width: 0; padding: 16px 16px 96px; max-width: 1100px; margin
 .import-list { max-height: 58dvh; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
 .import-row {
   display: grid; gap: 6px 8px; align-items: center; padding: 10px;
-  grid-template-columns: auto 1fr 1fr;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "chk date amount" "chk desc desc" "chk cat cat" "chk warn warn";
   border-bottom: 1px solid var(--border);
 }
