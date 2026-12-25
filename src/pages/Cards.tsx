@@ -52,7 +52,7 @@ export function Cards({ month, setMonth }: { month: string; setMonth: (m: string
                   <div className="cc-meta">
                     Usado {money(used)} de {money(c.limit)} · Disponível {money(Math.max(0, c.limit - used))}
                   </div>
-                  <div className="cc-meta">Fecha dia {c.closingDay} · vence dia {c.dueDay}</div>
+                  <div className="cc-meta">Fecha dia {c.closingDay} · vence dia {c.dueDay}{c.countBy === 'invoice' ? ' · gastos no mês da fatura' : ''}</div>
                 </div>
               )
             })}
@@ -145,6 +145,7 @@ function CardForm({ card, onClose }: { card?: Card; onClose: () => void }) {
   const [limit, setLimit] = useState(card ? centsToInput(card.limit) : '')
   const [closingDay, setClosingDay] = useState(String(card?.closingDay ?? 1))
   const [dueDay, setDueDay] = useState(String(card?.dueDay ?? 10))
+  const [countBy, setCountBy] = useState<'purchase' | 'invoice'>(card?.countBy ?? 'purchase')
   const [error, setError] = useState('')
 
   async function save(e: React.FormEvent) {
@@ -155,7 +156,7 @@ function CardForm({ card, onClose }: { card?: Card; onClose: () => void }) {
     if (!name.trim()) return setError('Informe o nome do cartão.')
     if (!(l >= 0)) return setError('Limite inválido.')
     if (!(cd >= 1 && cd <= 31 && dd >= 1 && dd <= 31)) return setError('Dias devem estar entre 1 e 31.')
-    const data = { name: name.trim(), limit: l, closingDay: cd, dueDay: dd }
+    const data = { name: name.trim(), limit: l, closingDay: cd, dueDay: dd, countBy }
     if (card) await db.cards.update(card.id, data)
     else await db.cards.add(data as Card)
     onClose()
@@ -189,6 +190,18 @@ function CardForm({ card, onClose }: { card?: Card; onClose: () => void }) {
           </div>
         </div>
         <p className="small muted" style={{ marginTop: -4 }}>Compras feitas até o dia de fechamento entram na fatura daquele ciclo.</p>
+        <div className="field">
+          <label htmlFor="ccount">Contar os gastos no mês</label>
+          <select id="ccount" className="input" value={countBy} onChange={(e) => setCountBy(e.target.value as 'purchase' | 'invoice')}>
+            <option value="purchase">da compra</option>
+            <option value="invoice">da fatura (vencimento)</option>
+          </select>
+        </div>
+        <p className="small muted" style={{ marginTop: -4 }}>
+          {countBy === 'invoice'
+            ? 'Uma compra de 20/11 que vence em 05/12 conta como gasto de dezembro no Painel e no Orçamento.'
+            : 'Cada compra conta como gasto no mês em que foi feita.'}
+        </p>
         {error && <p className="neg small">{error}</p>}
         <div className="modal-actions">
           {card && <button type="button" className="btn danger" onClick={archive}>Arquivar</button>}

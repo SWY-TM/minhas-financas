@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Transaction } from '../lib/db'
-import { monthTotals } from '../lib/finance'
+import { invoiceCountedCards, monthTotals } from '../lib/finance'
 import { dateLabel, money } from '../lib/format'
 import { MonthPicker, Segmented } from '../components/ui'
 import { TransactionForm } from '../components/TransactionForm'
@@ -34,7 +34,10 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
 
   const groups = new Map<string, Transaction[]>()
   for (const t of filtered) groups.set(t.date, [...(groups.get(t.date) ?? []), t])
-  const totals = monthTotals(txs, month)
+  // A lista segue a data de cada lançamento; os totais seguem a regra de cada cartão
+  const byInvoice = invoiceCountedCards(cards)
+  const allTxs = useLiveQuery(() => (byInvoice.size ? db.transactions.toArray() : Promise.resolve([] as Transaction[])), [byInvoice.size])
+  const totals = monthTotals(byInvoice.size ? allTxs ?? [] : txs, month, byInvoice)
 
   const where = (t: Transaction) => {
     if (t.cardId) return '💳 ' + (cards.find((c) => c.id === t.cardId)?.name ?? 'Cartão')
@@ -84,6 +87,9 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
           <span>Despesas <b className="neg num">{money(totals.expense)}</b></span>
           <span>Resultado <b className={`num ${totals.net >= 0 ? 'pos' : 'neg'}`}>{money(totals.net)}</b></span>
         </div>
+        {byInvoice.size > 0 && (
+          <p className="small muted" style={{ margin: '0 0 8px' }}>Nos totais, compras de cartões contados pela fatura entram no mês do vencimento.</p>
+        )}
         {filtered.length === 0 ? (
           <p className="empty">Nenhum lançamento encontrado. Toque em <b>+</b> para adicionar.</p>
         ) : (

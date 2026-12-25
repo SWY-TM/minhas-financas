@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { db } from '../lib/db'
-import { accountBalances, expensesByCategory, invoiceFor, monthTotals } from '../lib/finance'
+import { accountBalances, expensesByCategory, invoiceCountedCards, invoiceFor, monthTotals } from '../lib/finance'
 import { addMonths, dateLabel, money, monthLabel, monthShort, today } from '../lib/format'
 import { useTheme } from '../lib/theme'
 import { MonthPicker, Progress } from '../components/ui'
@@ -76,10 +76,12 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
   const [hideIncome, toggleHideIncome] = useHideIncome()
   const privateMoney = (v: number) => (hideIncome ? HIDDEN : money(v))
 
-  const totals = monthTotals(txs, month)
+  const allCards = useLiveQuery(() => db.cards.toArray(), []) ?? []
+  const byInvoice = invoiceCountedCards(allCards)
+  const totals = monthTotals(txs, month, byInvoice)
   const balance = [...accountBalances(accounts, txs, today()).values()].reduce((a, b) => a + b, 0)
   const catName = (id: number) => categories.find((c) => c.id === id)
-  const byCat = [...expensesByCategory(txs, month).entries()]
+  const byCat = [...expensesByCategory(txs, month, byInvoice).entries()]
     .map(([id, value]) => ({ id, value, cat: catName(id) }))
     .sort((a, b) => b.value - a.value)
   const savingsRate = totals.income > 0 ? (totals.net / totals.income) * 100 : null
@@ -95,16 +97,16 @@ export function Dashboard({ month, setMonth, onOpenBudget }: DashboardProps) {
     () =>
       Array.from({ length: 6 }, (_, i) => {
         const m = addMonths(month, i - 5)
-        const t = monthTotals(txs, m)
-        const expense = chartCat == null ? t.expense : expensesByCategory(txs, m).get(chartCat) ?? 0
+        const t = monthTotals(txs, m, byInvoice)
+        const expense = chartCat == null ? t.expense : expensesByCategory(txs, m, byInvoice).get(chartCat) ?? 0
         return { month: m, label: monthShort(m), Receitas: t.income / 100, Despesas: expense / 100 }
       }),
-    [txs, month, chartCat],
+    [txs, month, chartCat, byInvoice],
   )
 
   const budgetRows = budgets
     .filter((b) => b.amount > 0)
-    .map((b) => ({ ...b, cat: catName(b.categoryId), spent: expensesByCategory(txs, month).get(b.categoryId) ?? 0 }))
+    .map((b) => ({ ...b, cat: catName(b.categoryId), spent: expensesByCategory(txs, month, byInvoice).get(b.categoryId) ?? 0 }))
     .sort((a, b) => b.spent / b.amount - a.spent / a.amount)
 
   // Mesmo limiar da barra amarela (80%); budgetRows já vem do mais estourado para o menos

@@ -20,6 +20,8 @@ export interface Card {
   closingDay: number // dia de fechamento da fatura
   dueDay: number // dia de vencimento
   archived?: boolean
+  /** Em que mês os gastos contam nos totais: na data da compra (padrão) ou no mês de vencimento da fatura */
+  countBy?: 'purchase' | 'invoice'
 }
 
 export type CategoryKind = 'expense' | 'income'

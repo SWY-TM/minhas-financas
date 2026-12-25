@@ -140,22 +140,35 @@ export function cardUsedLimit(cardId: number, txs: Transaction[]) {
   return Math.max(0, spent)
 }
 
-/** Receitas e despesas de um mês (despesas no cartão contam pela data da compra/parcela). */
-export function monthTotals(txs: Transaction[], month: string) {
+const NO_CARDS: ReadonlySet<number> = new Set()
+
+/** Cartões cujos gastos contam no mês de vencimento da fatura (arquivados incluídos, pelo histórico). */
+export function invoiceCountedCards(cards: Pick<Card, 'id' | 'countBy'>[]): ReadonlySet<number> {
+  return new Set(cards.filter((c) => c.countBy === 'invoice').map((c) => c.id))
+}
+
+/** Mês em que a transação entra nos totais: o da data, ou o da fatura nos cartões contados pela fatura. */
+export function spendMonth(t: Transaction, byInvoice: ReadonlySet<number> = NO_CARDS): string {
+  if (t.type === 'expense' && t.cardId != null && t.invoiceMonth && byInvoice.has(t.cardId)) return t.invoiceMonth
+  return t.date.slice(0, 7)
+}
+
+/** Receitas e despesas de um mês (despesas no cartão contam pela data da compra/parcela, ou pela fatura). */
+export function monthTotals(txs: Transaction[], month: string, byInvoice: ReadonlySet<number> = NO_CARDS) {
   let income = 0
   let expense = 0
   for (const t of txs) {
-    if (!t.date.startsWith(month)) continue
+    if (spendMonth(t, byInvoice) !== month) continue
     if (t.type === 'income') income += t.amount
     else if (t.type === 'expense') expense += t.amount
   }
   return { income, expense, net: income - expense }
 }
 
-export function expensesByCategory(txs: Transaction[], month: string) {
+export function expensesByCategory(txs: Transaction[], month: string, byInvoice: ReadonlySet<number> = NO_CARDS) {
   const map = new Map<number, number>()
   for (const t of txs) {
-    if (t.type !== 'expense' || !t.date.startsWith(month)) continue
+    if (t.type !== 'expense' || spendMonth(t, byInvoice) !== month) continue
     const k = t.categoryId ?? -1
     map.set(k, (map.get(k) ?? 0) + t.amount)
   }

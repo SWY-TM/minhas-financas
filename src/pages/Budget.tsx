@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
-import { expensesByCategory } from '../lib/finance'
+import { expensesByCategory, invoiceCountedCards } from '../lib/finance'
 import { centsToInput, money, parseMoney } from '../lib/format'
 import { MonthPicker, Progress } from '../components/ui'
 
 export function Budget({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const categories = useLiveQuery(() => db.categories.where('kind').equals('expense').toArray(), []) ?? []
   const budgets = useLiveQuery(() => db.budgets.toArray(), []) ?? []
-  const txs = useLiveQuery(() => db.transactions.where('date').startsWith(month).toArray(), [month]) ?? []
-  const spent = expensesByCategory(txs, month)
+  // Todas as transações: compras de meses anteriores podem contar neste mês pela fatura
+  const txs = useLiveQuery(() => db.transactions.toArray(), []) ?? []
+  const cards = useLiveQuery(() => db.cards.toArray(), []) ?? []
+  const spent = expensesByCategory(txs, month, invoiceCountedCards(cards))
 
   const planned = budgets.reduce((s, b) => s + b.amount, 0)
   const spentPlanned = budgets.reduce((s, b) => s + (b.amount > 0 ? spent.get(b.categoryId) ?? 0 : 0), 0)
