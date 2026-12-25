@@ -5,7 +5,7 @@ import { invoiceMonthFor } from '../lib/finance'
 import { money, parseMoney, centsToInput, monthLabel } from '../lib/format'
 import { readStatement } from '../lib/importer/read'
 import { buildCategorizer, learnCategories, merchantKey, type Suggestion } from '../lib/importer/categorize'
-import { Modal } from './ui'
+import { Modal, DateInput } from './ui'
 
 interface Row {
   id: number
@@ -213,7 +213,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
             {visible.map((r) => (
               <div key={r.id} className={`import-row ${r.selected ? '' : 'off'}`}>
                 <input type="checkbox" aria-label="Importar este lançamento" checked={r.selected} onChange={(e) => update(r.id, { selected: e.target.checked })} />
-                <input type="date" className="input ir-date" value={r.date} onChange={(e) => update(r.id, { date: e.target.value })} />
+                <DateInput className="ir-date" aria-label="Data" value={r.date} onChange={(d) => update(r.id, { date: d })} />
                 <input className="input ir-desc" value={r.description} onChange={(e) => update(r.id, { description: e.target.value })} aria-label="Descrição" />
                 <div className="ir-cat">
                   <select className={`input ${r.categoryId == null ? 'missing' : ''}`} value={r.categoryId ?? ''} aria-label="Categoria"

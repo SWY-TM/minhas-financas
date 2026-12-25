@@ -58,6 +58,11 @@ export function monthShort(month: string) {
   return monthShortFmt.format(new Date(y, m - 1, 1)).replace('.', '')
 }
 
+/** 'YYYY-MM-DD' -> 'DD/MM/AA' */
+export function shortDate(date: string) {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`
+}
+
 export function dateLabel(date: string) {
   const [y, m, d] = date.split('-')
   return `${d}/${m}/${y}`

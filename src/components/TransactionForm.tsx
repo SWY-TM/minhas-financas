@@ -5,7 +5,7 @@ import { createTransaction, installmentAmounts, invoiceMonthFor } from '../lib/f
 import { FREQUENCY_LABEL, saveRecurrence } from '../lib/recurrence'
 import { learnCategories } from '../lib/importer/categorize'
 import { addMonths, centsToInput, money, parseMoney, today } from '../lib/format'
-import { Modal, Segmented } from './ui'
+import { Modal, Segmented, DateInput } from './ui'
 
 const MAX_CARD = 24
 const MAX_ACCOUNT = 60 // boletos e carnês costumam ser mais longos
@@ -157,7 +157,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
         <div className="row">
           <div className="field">
             <label htmlFor="date">{isCard ? 'Data da compra' : n > 1 ? `Vencimento da ${start}ª parcela` : 'Data'}</label>
-            <input id="date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <DateInput id="date" value={date} onChange={setDate} required />
           </div>
           {type !== 'transfer' && (
             <div className="field">
@@ -239,7 +239,7 @@ export function TransactionForm({ tx, onClose }: { tx?: Transaction; onClose: ()
             </div>
             <div className="field">
               <label htmlFor="end">Até (opcional)</label>
-              <input id="end" type="date" className="input" value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} />
+              <DateInput id="end" value={endDate} min={date} onChange={setEndDate} />
             </div>
           </div>
         )}

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Card, type Transaction } from '../lib/db'
 import { cardUsedLimit, invoiceFor } from '../lib/finance'
 import { centsToInput, dateLabel, money, monthLabel, parseMoney, today } from '../lib/format'
-import { Modal, MonthPicker, Progress } from '../components/ui'
+import { Modal, MonthPicker, Progress, DateInput } from '../components/ui'
 import { TransactionForm } from '../components/TransactionForm'
 import { ReconcileDialog } from '../components/ReconcileDialog'
 
@@ -243,7 +243,7 @@ function PayInvoice({ card, month, open, onClose }: { card: Card; month: string;
           </div>
           <div className="field">
             <label htmlFor="pdate">Data</label>
-            <input id="pdate" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput id="pdate" value={date} onChange={setDate} />
           </div>
         </div>
         {error && <p className="neg small">{error}</p>}

@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
-import { addMonths, monthLabel } from '../lib/format'
+import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import { addMonths, monthLabel, shortDate } from '../lib/format'
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
@@ -17,6 +17,34 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         {children}
       </div>
     </div>
+  )
+}
+
+type DateInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'className'> & {
+  value: string
+  onChange: (date: string) => void
+  className?: string
+}
+
+/**
+ * Campo de data que mostra DD/MM/AA em qualquer aparelho. O formato do campo nativo depende do
+ * sistema (o iPhone mostra "21 de dez. de 2026" e não cabe em meia linha), então o campo nativo
+ * fica invisível por cima do texto: o toque continua abrindo o calendário do aparelho.
+ */
+export function DateInput({ value, onChange, className = '', ...rest }: DateInputProps) {
+  const ref = useRef<HTMLInputElement>(null)
+  const openPicker = () => {
+    try { ref.current?.showPicker?.() } catch { /* sem suporte: o navegador abre o seu próprio */ }
+  }
+  return (
+    <span className={`input date-input ${className}`}>
+      <span className={value ? 'date-text' : 'date-text muted'} aria-hidden="true">{value ? shortDate(value) : 'DD/MM/AA'}</span>
+      <svg className="date-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" />
+      </svg>
+      <input ref={ref} type="date" value={value} onChange={(e) => onChange(e.target.value)} onClick={openPicker} {...rest} />
+    </span>
   )
 }
 

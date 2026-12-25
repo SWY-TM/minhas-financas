@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Frequency, type Recurrence } from '../lib/db'
 import { FREQUENCY_LABEL, deleteRecurrence, nextOccurrence, saveRecurrence } from '../lib/recurrence'
 import { centsToInput, dateLabel, money, parseMoney, today } from '../lib/format'
-import { Modal, Segmented } from './ui'
+import { Modal, Segmented, DateInput } from './ui'
 
 export function RecurrenceList() {
   const recs = useLiveQuery(() => db.recurrences.toArray(), []) ?? []
@@ -175,11 +175,11 @@ export function RecurrenceForm({ rec, onClose }: { rec?: Recurrence; onClose: ()
         <div className="row">
           <div className="field">
             <label htmlFor="rstart">Primeira data</label>
-            <input id="rstart" type="date" className="input" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+            <DateInput id="rstart" value={startDate} onChange={setStartDate} required />
           </div>
           <div className="field">
             <label htmlFor="rend">Até (opcional)</label>
-            <input id="rend" type="date" className="input" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
+            <DateInput id="rend" value={endDate} min={startDate} onChange={setEndDate} />
           </div>
         </div>
         {!isCard && (

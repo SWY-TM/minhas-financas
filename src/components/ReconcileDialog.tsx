@@ -6,7 +6,7 @@ import { dateLabel, money, monthLabel } from '../lib/format'
 import { readStatement } from '../lib/importer/read'
 import { buildCategorizer, learnCategories, merchantKey } from '../lib/importer/categorize'
 import { looksLikeInvoicePayment, reconcile, type StatementLine, type Target } from '../lib/importer/reconcile'
-import { Modal } from './ui'
+import { Modal, DateInput } from './ui'
 
 interface Line extends StatementLine {
   selected: boolean
@@ -233,7 +233,7 @@ export function ReconcileDialog({ onClose, initialTarget, initialMonth }: {
                     {missingLines.map((l) => (
                       <div key={l.id} className={`import-row ${l.selected ? '' : 'off'}`}>
                         <input type="checkbox" aria-label="Lançar este" checked={l.selected} onChange={(e) => update(l.id, { selected: e.target.checked })} />
-                        <input type="date" className="input ir-date" value={l.date} onChange={(e) => update(l.id, { date: e.target.value })} />
+                        <DateInput className="ir-date" aria-label="Data" value={l.date} onChange={(d) => update(l.id, { date: d })} />
                         <input className="input ir-desc" value={l.description} onChange={(e) => update(l.id, { description: e.target.value })} aria-label="Descrição" />
                         <div className="ir-cat">
                           <select className={`input ${l.categoryId == null ? 'missing' : ''}`} value={l.categoryId ?? ''} aria-label="Categoria"
